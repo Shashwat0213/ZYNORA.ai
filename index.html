@@ -200,5 +200,62 @@ function newChat() {
 
 </body>
 </html>
+render(); q.focus(); app.classList.remove("open"); }
+
+/* events */
+sendBtn.onclick=()=>send();
+q.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!/Mobi|Android/i.test(navigator.userAgent)){ e.preventDefault(); send(); } });
+q.addEventListener("input",()=>{ q.style.height="auto"; q.style.height=Math.min(q.scrollHeight,160)+"px"; });
+document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>send(b.dataset.q));
+$("#newChat").onclick=newChat; $("#clrBtn").onclick=newChat;
+$("#collapse").onclick=()=>app.classList.toggle("collapsed");
+$("#menu").onclick=()=>app.classList.toggle("open");
+document.querySelector("main").addEventListener("click",()=>app.classList.remove("open"));
+$("#clearAll").onclick=()=>{ if(busy) return; if(confirm("सारी चैट मिटा दें?")){ chats=[]; cur=null; save(); render(); } };
+
+/* model dropdown */
+const dd=$("#dd");
+function renderModels(){
+  $("#modelName").textContent=cfg.custom.trim()||(MODELS.find(m=>m.id===cfg.model)||{n:cfg.model}).n;
+  dd.innerHTML=""; MODELS.forEach(m=>{ const b=document.createElement("button"); if(m.id===cfg.model&&!cfg.custom.trim()) b.className="on"; b.innerHTML=`${m.n}<small>${m.d}</small>`; b.onclick=()=>{ cfg.model=m.id; cfg.custom=""; ls.set("zy_cfg",cfg); renderModels(); dd.classList.remove("open"); }; dd.appendChild(b); });
+}
+$("#modelBtn").onclick=e=>{ e.stopPropagation(); dd.classList.toggle("open"); };
+document.addEventListener("click",()=>dd.classList.remove("open"));
+
+/* settings modal */
+const modal=$("#modal");
+function openSettings(){
+  $("#sKey").value=cfg.key; $("#sCustom").value=cfg.custom; $("#sSys").value=cfg.sys; $("#sTemp").value=cfg.temp; $("#tv").textContent=cfg.temp;
+  $("#sModel").innerHTML=MODELS.map(m=>`<option value="${m.id}"${m.id===cfg.model?" selected":""}>${m.n}</option>`).join("");
+  modal.classList.add("open"); app.classList.remove("open");
+}
+["#cfgBtn","#sysBtn","#openSettings","#openSettings2"].forEach(s=>$(s).onclick=openSettings);
+$("#sTemp").oninput=e=>$("#tv").textContent=e.target.value;
+modal.onclick=e=>{ if(e.target===modal) modal.classList.remove("open"); };
+$("#sSave").onclick=()=>{ cfg={key:$("#sKey").value.trim(),model:$("#sModel").value,custom:$("#sCustom").value.trim(),sys:$("#sSys").value.trim()||DEF_SYS,temp:parseFloat($("#sTemp").value)}; ls.set("zy_cfg",cfg); renderModels(); modal.classList.remove("open"); toast("Settings सेव हो गईं"); };
+$("#sReset").onclick=()=>{ cfg={key:"",model:"openrouter/auto",custom:"",sys:DEF_SYS,temp:0.7}; ls.set("zy_cfg",cfg); renderModels(); openSettings(); toast("डिफ़ॉल्ट पर रीसेट"); };
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") modal.classList.remove("open"); });
+
+/* export */
+$("#exportBtn").onclick=()=>{
+  const c=chats.find(x=>x.id===cur); if(!c||!c.msgs.length) return toast("पहले कोई चैट करें");
+  const txt=c.msgs.map(m=>(m.role==="user"?"You: ":"Zynora: ")+m.content).join("\n\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain"})); a.download="zynora-chat.txt"; a.click();
+};
+
+/* voice */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$("#mic").onclick=function(){
+  if(!SR) return toast("इस ब्राउज़र में वॉइस इनपुट नहीं है");
+  const r=new SR(); r.lang="hi-IN"; this.classList.add("rec");
+  r.onresult=e=>{ q.value=e.results[0][0].transcript; q.dispatchEvent(new Event("input")); };
+  r.onend=r.onerror=()=>this.classList.remove("rec"); r.start();
+};
+
+renderModels(); render();
+</script>
+</body>
+</html>
+
 
 
