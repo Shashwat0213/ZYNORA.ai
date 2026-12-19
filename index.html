@@ -129,3 +129,76 @@ footer {
 
 </body>
 </html>
+  <p class="subtitle">
+    Your intelligent companion for ideas,<br>
+    creativity and everyday questions.
+  </p>
+
+  <div class="suggestions">
+    <button class="suggestion" onclick="ask('Help me write something creative')">✍️ Creative Writing</button>
+    <button class="suggestion" onclick="ask('Explain science in simple words')">📚 Learn Something</button>
+    <button class="suggestion" onclick="ask('Give me some new ideas')">💡 Get Ideas</button>
+    <button class="suggestion" onclick="ask('Help me with coding')">💻 Coding Help</button>
+  </div>
+</div>
+
+<div class="messages" id="messages"></div>
+
+<div class="chatbox">
+  <input id="question" type="text"
+  placeholder="Message ZYNORA AI..."
+  onkeydown="if(event.key==='Enter') sendMessage()">
+
+  <button onclick="sendMessage()">Send ➤</button>
+</div>
+
+<p class="note">
+  ✦ ZYNORA AI · Demo interface · AI connection coming soon
+</p>
+
+</div>
+</section>
+</div>
+
+<script>
+function ask(text) {
+  document.getElementById('question').value = text;
+  sendMessage();
+}
+
+function sendMessage() {
+  const input = document.getElementById('question');
+  const text = input.value.trim();
+
+  if (!text) return;
+
+  document.getElementById('welcome').style.display = 'none';
+
+  const messages = document.getElementById('messages');
+
+  const user = document.createElement('div');
+  user.className = 'message user';
+  user.textContent = text;
+  messages.appendChild(user);
+
+  const reply = document.createElement('div');
+  reply.className = 'message bot';
+  reply.textContent =
+    'Welcome to ZYNORA AI! Your message has been received. Real AI responses will be available after connecting the AI service.';
+  messages.appendChild(reply);
+
+  input.value = '';
+  messages.scrollIntoView({behavior:'smooth',block:'end'});
+}
+
+function newChat() {
+  document.getElementById('messages').innerHTML = '';
+  document.getElementById('welcome').style.display = 'block';
+  document.getElementById('question').value = '';
+}
+</script>
+
+</body>
+</html>
+
+
