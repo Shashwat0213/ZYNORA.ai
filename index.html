@@ -1,4 +1,89 @@
-if(confirm("सारी चैट मिटा दें?")){ chats=[]; cur=null; save(); render(); } };
+()=>copyText(text);
+  a.querySelector('[data-act=redo]').onclick=()=>regenerate();
+  r.appendChild(a);
+}
+function copyText(t){ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copy हो गया"),()=>toast("Copy नहीं हो सका")); }
+chat.addEventListener("click",e=>{ const b=e.target.closest("[data-copy]"); if(b) copyText(b.closest(".code").querySelector("code").textContent); });
+
+function render(){
+  chat.innerHTML=""; const c=chats.find(x=>x.id===cur);
+  stage.classList.toggle("chatting", !!(c&&c.msgs.length));
+  if(c) c.msgs.forEach((m,i)=>{ const {r}=addRow(m.role==="user"?"user":"bot", m.content, m.err); if(m.role!=="user"&&!m.err&&i===c.msgs.length-1) addActs(r,m.content); });
+  renderHistory();
+}
+function renderHistory(){
+  const h=$("#history"); h.innerHTML="";
+  if(!chats.length){ h.innerHTML='<div class="hint" style="padding:6px 8px">अभी कोई चैट नहीं</div>'; return; }
+  chats.forEach(c=>{
+    const d=document.createElement("div"); d.className="hrow"+(c.id===cur?" on":"");
+    d.innerHTML=`<button class="hist"></button><button class="del" aria-label="मिटाएं"><svg class="i" style="width:15px;height:15px"><use href="#trash"/></svg></button>`;
+    d.querySelector(".hist").textContent=c.title;
+    d.querySelector(".hist").onclick=()=>{ if(busy) return; cur=c.id; render(); app.classList.remove("open"); };
+    d.querySelector(".del").onclick=()=>{ if(busy) return; chats=chats.filter(x=>x.id!==c.id); if(cur===c.id) cur=null; save(); render(); };
+    h.appendChild(d);
+  });
+}
+
+/* API */
+function setBusy(b){ busy=b; $("#orb").classList.toggle("think",b); sendBtn.innerHTML=`<svg class="i"><use href="#${b?"stop":"up"}"/></svg>`; sendBtn.setAttribute("aria-label",b?"रोकें":"भेजें"); }
+
+async function ask(c){
+  setBusy(true); ctrl=new AbortController();
+  const bot=addRow("bot",""); bot.m.innerHTML='<span class="dots"><span></span><span></span><span></span></span>';
+  let full="", started=false;
+  const history=c.msgs.filter(m=>!m.err).slice(-20).map(({role,content})=>({role,content}));
+  try{
+    const res=await fetch("https://openrouter.ai/api/v1/chat/completions",{
+      method:"POST", signal:ctrl.signal,
+      headers:{"Authorization":"Bearer "+(cfg.key.trim()||BUILT_IN_KEY),"Content-Type":"application/json","HTTP-Referer":location.origin.startsWith("http")?location.origin:"https://zynora.ai","X-Title":"ZYNORA AI"},
+      body:JSON.stringify({model:activeModel(),stream:true,temperature:cfg.temp,messages:[{role:"system",content:cfg.sys||DEF_SYS},...history]})
+    });
+    if(!res.ok){ let msg=res.status+""; try{ const j=await res.json(); msg=(j.error&&j.error.message)||msg; }catch(e){} throw new Error(res.status===401?"API key सही नहीं है या बंद हो चुकी है। Settings में नई key डालें।":res.status===402?"OpenRouter क्रेडिट खत्म है। क्रेडिट जोड़ें या दूसरा मॉडल चुनें।":res.status===429?"बहुत ज़्यादा रिक्वेस्ट। थोड़ी देर बाद फिर कोशिश करें।":"Error: "+msg); }
+    const rd=res.body.getReader(), dec=new TextDecoder(); let buf="";
+    for(;;){
+      const {done,value}=await rd.read(); if(done) break;
+      buf+=dec.decode(value,{stream:true}); const lines=buf.split("\n"); buf=lines.pop();
+      for(const ln of lines){
+        const t=ln.trim(); if(!t.startsWith("data:")) continue; const d=t.slice(5).trim(); if(d==="[DONE]") continue;
+        try{ const j=JSON.parse(d); if(j.error) throw new Error(j.error.message||"Model error"); const tok=j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content;
+          if(tok){ full+=tok; started=true; bot.m.innerHTML=md(full); bot.m.classList.add("cursor"); chat.scrollTop=chat.scrollHeight; } }catch(e){ if(e.message&&!(e instanceof SyntaxError)) throw e; }
+      }
+    }
+    if(!full) throw new Error("मॉडल से खाली जवाब मिला। दूसरा मॉडल चुनकर देखें।");
+    bot.m.classList.remove("cursor"); c.msgs.push({role:"assistant",content:full}); addActs(bot.r,full);
+  }catch(e){
+    bot.m.classList.remove("cursor");
+    if(e.name==="AbortError"){ if(full){ c.msgs.push({role:"assistant",content:full}); addActs(bot.r,full); } else bot.r.remove(); }
+    else { const t=e instanceof TypeError?"इंटरनेट या नेटवर्क की दिक्कत है। कनेक्शन देखकर फिर कोशिश करें।":e.message; bot.r.classList.add("err"); bot.m.textContent=t; c.msgs.push({role:"assistant",content:t,err:true}); }
+  }finally{ setBusy(false); ctrl=null; save(); renderHistory(); }
+}
+
+function send(text){
+  if(busy){ ctrl&&ctrl.abort(); return; }
+  text=(text??q.value).trim(); if(!text) return;
+  let c=chats.find(x=>x.id===cur);
+  if(!c){ c={id:Date.now()+"",title:text.slice(0,40),msgs:[]}; chats.unshift(c); cur=c.id; }
+  c.msgs=c.msgs.filter(m=>!m.err||true);
+  c.msgs.push({role:"user",content:text}); q.value=""; q.style.height="";
+  stage.classList.add("chatting"); addRow("user",text); save(); renderHistory(); ask(c);
+}
+function regenerate(){
+  if(busy) return; const c=chats.find(x=>x.id===cur); if(!c) return;
+  while(c.msgs.length&&c.msgs[c.msgs.length-1].role!=="user") c.msgs.pop();
+  render(); ask(c);
+}
+function newChat(){ if(busy) return; cur=null; render(); q.focus(); app.classList.remove("open"); }
+
+/* events */
+sendBtn.onclick=()=>send();
+q.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!/Mobi|Android/i.test(navigator.userAgent)){ e.preventDefault(); send(); } });
+q.addEventListener("input",()=>{ q.style.height="auto"; q.style.height=Math.min(q.scrollHeight,160)+"px"; });
+document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>send(b.dataset.q));
+$("#newChat").onclick=newChat; $("#clrBtn").onclick=newChat;
+$("#collapse").onclick=()=>app.classList.toggle("collapsed");
+$("#menu").onclick=()=>app.classList.toggle("open");
+document.querySelector("main").addEventListener("click",()=>app.classList.remove("open"));
+$("#clearAll").onclick=()=>{ if(busy) return; if(confirm("सारी चैट मिटा दें?")){ chats=[]; cur=null; save(); render(); } };
 
 /* model dropdown */
 const dd=$("#dd");
