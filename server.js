@@ -11,8 +11,10 @@ import net from "node:net";
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 10000;
-const allowedOrigins = (process.env.FRONTEND_ORIGIN || "https://aojashvishah.github.io").split(",").map(x => x.trim()).filter(Boolean);
+const PORT = Number(process.env.PORT) || 10000;
+// Render runs Express behind a reverse proxy. Set this before rate-limit middleware.
+app.set("trust proxy", 1);
+const allowedOrigins = (process.env.FRONTEND_ORIGIN || "https://shashwat0213.github.io").split(",").map(x => x.trim()).filter(Boolean);
 app.disable("x-powered-by");
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error("Origin not allowed by CORS")); } }));
@@ -28,7 +30,7 @@ try {
     firebaseReady = true;
   } else if (process.env.FIREBASE_SERVICE_ACCOUNT_BASE64) {
     const serviceAccount = JSON.parse(Buffer.from(process.env.FIREBASE_SERVICE_ACCOUNT_BASE64, "base64").toString("utf8"));
-    if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.cert(serviceAccount), projectId: serviceAccount.project_id || "zynora-ai" });
+    if (!admin.apps.length) admin.initializeApp({ credential: admin.credential.cert(serviceAccount), projectId: serviceAccount.project_id || process.env.FIREBASE_PROJECT_ID || "zynora-ai" });
     firebaseReady = true;
   }
 } catch (error) { console.error("Firebase Admin initialization failed:", error.message); }
@@ -41,7 +43,7 @@ const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events.readonly",
   "https://www.googleapis.com/auth/drive.readonly"
 ];
-const FRONTEND_URL = process.env.FRONTEND_URL || "https://aojashvishah.github.io/zynora-ai/";
+const FRONTEND_URL = process.env.FRONTEND_URL || "https://shashwat0213.github.io/ZYNORA.ai/";
 function googleOAuthConfigured() {
   return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_REDIRECT_URI && (process.env.GOOGLE_OAUTH_STATE_SECRET || "").length >= 32 && process.env.GOOGLE_TOKEN_ENCRYPTION_KEY);
 }
@@ -191,7 +193,7 @@ app.delete("/api/google/disconnect", requireAuth, async (req, res) => {
     res.json({ disconnected: true });
   } catch (error) { res.status(500).json({ error: "Could not disconnect Google Workspace." }); }
 });
-// ZYNORA Workspace tool registry. All currently exposed tools are read-only.
+// NEXUS Workspace tool registry. All currently exposed tools are read-only.
 // This is an app-level MCP-style discovery/execution gateway, not a public MCP transport server.
 const WORKSPACE_TOOLS = [
   { name: "gmail.search", service: "gmail", description: "Search Gmail and return message previews.", inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 200 }, maxResults: { type: "integer", minimum: 1, maximum: 10 } }, required: ["query"] }, readOnly: true, requiresConfirmation: false },
@@ -331,7 +333,7 @@ app.post("/api/mcp", requireAuth, async (req, res) => {
   const id = rpc.id ?? null;
   const respond = payload => res.json({ jsonrpc: "2.0", id, ...payload });
   if (rpc.jsonrpc !== "2.0" || typeof rpc.method !== "string") return respond({ error: { code: -32600, message: "Invalid JSON-RPC request." } });
-  if (rpc.method === "initialize") return respond({ result: { protocolVersion: "2025-03-26", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "zynora-workspace-tools", version: "1.0.0" } } });
+  if (rpc.method === "initialize") return respond({ result: { protocolVersion: "2025-03-26", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "nexus-workspace-tools", version: "1.0.0" } } });
   if (rpc.method === "notifications/initialized") return res.status(202).end();
   if (rpc.method === "tools/list") return respond({ result: { tools: WORKSPACE_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) } });
   if (rpc.method === "tools/call") {
@@ -483,7 +485,7 @@ async function runOpenAICompatibleChat(config, model, initialMessages, uid, allo
     const body = { model, messages: providerMessages, temperature: 0.7, max_tokens: 4096 };
     if (allowTools) body.tools = modelToolDefinitions(mcpTools,workspaceTools);
     const headers = { Authorization: `Bearer ${config.key}`, "Content-Type": "application/json" };
-    if (config.name === "openrouter") { headers["HTTP-Referer"] = process.env.SITE_URL || "https://aojashvishah.github.io/zynora-ai/"; headers["X-Title"] = "ZYNORA AI"; }
+    if (config.name === "openrouter") { headers["HTTP-Referer"] = process.env.SITE_URL || "https://shashwat0213.github.io/ZYNORA.ai/"; headers["X-Title"] = "ZYNORA AI"; }
     const data = await parseProviderResponse(await fetch(`${config.base}/chat/completions`, { method: "POST", headers, body: JSON.stringify(body) }));
     const message = data.choices?.[0]?.message;
     if (!message) throw new Error("AI provider returned an invalid response.");
@@ -565,5 +567,14 @@ app.post("/api/chat", requireAuth, async (req, res) => {
   } catch (error) { res.status(400).json({ error: error.message || "Request failed." }); }
 });
 app.get("/", (_req, res) => res.json({ app: "ZYNORA AI API", status: "running", firebaseAdmin: firebaseReady, endpoints: ["/api/health", "/api/models/:provider", "/api/chat", "/api/google/*", "/api/workspace/*", "/api/mcp"] }));
-app.use((error, _req, res, _next) => res.status(error.message?.includes("CORS") ? 403 : 500).json({ error: error.message || "Internal server error" }));
+app.use((error, _req, res, _next) => {
+  if (res.headersSent) return;
+  const status = error.message?.includes("CORS") ? 403
+    : error.type === "entity.too.large" ? 413
+    : error instanceof SyntaxError && error.status === 400 && "body" in error ? 400
+    : 500;
+  res.status(status).json({
+    error: status === 500 ? "Internal server error" : (error.message || "Request failed.")
+  });
+});
 app.listen(PORT, "0.0.0.0", () => console.log(`ZYNORA AI backend listening on ${PORT}; Firebase Admin: ${firebaseReady}`));
