@@ -5,7 +5,7 @@ const SHELL = [
   "./style.css?v=8",
   "./app.js?v=8",
   "./manifest.webmanifest",
-  "./1797474570099.png",
+  "./1797769194939.png",
   "./og-image-v2.png"
 ];
 
