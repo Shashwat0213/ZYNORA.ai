@@ -1,62 +1,369 @@
-# ✦ ZYNORA AI
+<div align="center"><img src="1797769308410.png" alt="ZYNORA AI Logo" width="180">✦ ZYNORA AI
 
-**your personal assistant** — a multi-model AI workspace for conversations, voice assistance and connected productivity tools.
+Your Personal AI Workspace
 
-Live site (configured): https://aojashvishah.github.io/zynora-ai/  
-Backend: https://zynora-ai-eios.onrender.com  
-Repository target: https://github.com/aojashvishah/zynora-ai
+A next-generation multi-model AI platform for conversations, voice assistance, and connected productivity.
 
-## Features retained from the source project
-- Firebase email/password and Google authentication; user-scoped Firestore chat history.
-- Groq, OpenRouter and Gemini provider support, model discovery, manual selection and task-aware model choice.
-- Chat conversations, image/document attachments, camera and gallery input.
-- Voice input/output and in-page wake-word listening (now “Hey Zynora”).
-- Google Workspace connection with read-only Gmail, Calendar and Drive operations.
-- External Streamable HTTP MCP server connections, discovery and approval controls.
-- Theme/language preferences, notifications and installable PWA shell.
+<a href="https://aojashvishah.github.io/zynora-ai/"><img src="https://img.shields.io/badge/OPEN%20LIVE%20APP-0B1020?style=for-the-badge&logo=googlechrome&logoColor=00E5FF" alt="Open Live App"></a>
+<a href="https://github.com/aojashvishah/zynora-ai"><img src="https://img.shields.io/badge/GITHUB%20REPOSITORY-171515?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Repository"></a>
+<a href="https://zynora-ai-eios.onrender.com"><img src="https://img.shields.io/badge/BACKEND%20API-512BD4?style=for-the-badge&logo=render&logoColor=white" alt="Backend API"></a>
 
-## Stack
-Vanilla HTML/CSS/ES modules, Node.js 20+, Express, Firebase Auth/Firestore/Admin, Google APIs.
+<br><img src="1797666082733.jpg" alt="ZYNORA AI — The Next-Generation AI Platform" width="100%"><br><a href="#overview"><img src="https://img.shields.io/badge/OVERVIEW-111827?style=for-the-badge" alt="Overview"></a>
+<a href="#features"><img src="https://img.shields.io/badge/FEATURES-111827?style=for-the-badge" alt="Features"></a>
+<a href="#technology-stack"><img src="https://img.shields.io/badge/TECH%20STACK-111827?style=for-the-badge" alt="Tech Stack"></a>
+<a href="#deployment"><img src="https://img.shields.io/badge/DEPLOYMENT-111827?style=for-the-badge" alt="Deployment"></a>
+<a href="#security"><img src="https://img.shields.io/badge/SECURITY-111827?style=for-the-badge" alt="Security"></a>
 
-## Local development
-1. Copy `.env.example` to `.env` and fill in server-side credentials.
-2. Run `npm install` then `npm start`.
-3. Open the static site through a local HTTPS-capable static server. Update `API_BASE` in `app.js` if using a local backend.
+<br><br>
 
-## Deploy backend to Render
-- Create a new **Web Service** from `aojashvishah/zynora-ai`.
-- Root directory: repository root; Build command: `npm install`; Start command: `npm start`.
-- Set all variables listed in `.env.example` in Render Environment.
-- The service URL configured in the frontend is `https://zynora-ai-eios.onrender.com`.
-- Ensure Render's service actually owns that URL; otherwise update `API_BASE` in `app.js` and `GOOGLE_REDIRECT_URI`.
+<img src="https://img.shields.io/badge/Platform-Web%20%7C%20PWA-06B6D4?style=flat-square" alt="Platform">
+<img src="https://img.shields.io/badge/Runtime-Node.js%2020%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js">
+<img src="https://img.shields.io/badge/Frontend-Vanilla%20JS-F7DF1E?style=flat-square&logo=javascript&logoColor=111111" alt="JavaScript">
+<img src="https://img.shields.io/badge/Backend-Express-000000?style=flat-square&logo=express&logoColor=white" alt="Express">
+<img src="https://img.shields.io/badge/Database-Firestore-FFCA28?style=flat-square&logo=firebase&logoColor=111111" alt="Firestore"></div>---
 
-## Deploy frontend to GitHub Pages
-- Push the contents of this folder to repository `aojashvishah/zynora-ai`.
-- In repository Settings → Pages, publish from the `main` branch and `/ (root)`.
-- Confirmed GitHub Pages URL: `https://aojashvishah.github.io/zynora-ai/`. Configure this exact URL in GitHub Pages, Firebase authorized domains, Google OAuth origins, and Render environment variables.
+Overview
 
-## Firebase setup (new independent project)
-1. In Firebase project `zynora-ai`, enable Authentication → Email/Password and Google providers.
-2. Add the final GitHub Pages hostname under Authentication → Settings → Authorized domains.
-3. Create/enable Firestore Database and publish the included `firestore.rules`.
-4. In Project settings → Service accounts, generate a new private key. Put its full JSON into Render's `FIREBASE_SERVICE_ACCOUNT_JSON` environment variable. Never commit it.
-5. Confirm the web app config in `app.js` matches Firebase project `zynora-ai`.
+ZYNORA AI is a personal, multi-model AI workspace designed to bring AI conversations, voice interaction, and connected productivity tools together in one place.
 
-## Google Workspace OAuth (new project)
-Create a new Google Cloud project / OAuth consent configuration and a **Web application** OAuth client. Add the exact callback URI:
-`https://zynora-ai-eios.onrender.com/api/google/oauth/callback`
-Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_OAUTH_STATE_SECRET` (at least 32 characters) and `GOOGLE_TOKEN_ENCRYPTION_KEY` (32 random bytes encoded as 64 hex characters) in Render. Add the final frontend hostname as an authorized JavaScript origin if Google configuration requires it. Keep the app in testing until consent-screen requirements are completed.
+It supports multiple AI providers, allowing users to discover available models, choose a model manually, or use task-aware model selection.
 
-## AI provider credentials
-Create separate provider keys for this deployment and add `GROQ_API_KEY`, `OPENROUTER_API_KEY`, and `GEMINI_API_KEY` to Render. Do not place these keys in `app.js` or commit them.
+The platform also includes Firebase-based authentication and user-scoped chat history, voice input and output, file attachments, Google Workspace connectivity, and external MCP server integrations.
 
-## Security notes
-- Firebase web `apiKey` is a client identifier, not a substitute for security rules. Do not confuse it with server secrets.
-- Firebase Admin service-account JSON, AI provider keys and Google OAuth client secret must remain in Render environment variables only.
-- Firestore rules are scoped to each authenticated user's own chats. Review rules before production use.
-- The supplied source supports read-only Gmail, Calendar and Drive scopes. No write access is added.
+The application is built with a lightweight web stack and can be installed as a Progressive Web App (PWA) on supported devices.
 
-## Project files
-`index.html`, `app.js`, `style.css`, `server.js`, `package.json`, `firestore.rules`, `manifest.webmanifest`, `sw.js`, `public/index.html`, image assets and `.env.example`.
+Platform Preview
 
-Developer: **SuMo 💗🧿**
+<div align="center"><img src="1797769194939.png" alt="AI platform technology visual" width="100%"></div>Features
+
+Multi-Model AI Workspace
+
+- Multiple providers: Groq, OpenRouter, and Google Gemini.
+- Model discovery.
+- Manual model selection.
+- Task-aware model selection.
+- AI conversation workspace.
+
+Authentication and Chat History
+
+- Firebase Email/Password authentication.
+- Google sign-in.
+- Firebase Firestore chat history.
+- User-scoped data access through Firestore security rules.
+
+Voice Assistant
+
+- Voice input and spoken responses.
+- In-page wake-word listening with Hey Zynora.
+- Browser/device speech support.
+
+Attachments and Media Input
+
+- Image attachments.
+- Document attachments.
+- Camera input on supported devices.
+- Gallery and file selection.
+
+Google Workspace Integration
+
+Read-only Google Workspace operations:
+
+- Gmail
+- Google Calendar
+- Google Drive
+
+Access depends on successful OAuth configuration, granted scopes, API enablement, and Google consent-screen settings.
+
+MCP Connectivity
+
+- External Streamable HTTP MCP server connections.
+- Server and tool discovery.
+- Connection controls.
+- Approval controls.
+
+Only connect to MCP servers you trust. Review requested permissions before approving access.
+
+Personalization and PWA
+
+- Theme preferences.
+- Language preferences.
+- Notifications where supported.
+- Installable Progressive Web App.
+
+Technology Stack
+
+Layer| Technology
+Frontend| HTML5, CSS3, Vanilla JavaScript
+Architecture| ES Modules
+Backend| Node.js 20+, Express
+Authentication| Firebase Authentication
+Database| Cloud Firestore
+Server-side Firebase| Firebase Admin SDK
+AI Providers| Groq, OpenRouter, Gemini
+Google Integration| Google APIs and OAuth 2.0
+Deployment| GitHub Pages and Render
+App Experience| Progressive Web App
+
+Project Architecture
+
+ZYNORA AI
+│
+├── Frontend — GitHub Pages
+│   ├── index.html
+│   ├── app.js
+│   ├── style.css
+│   ├── manifest.webmanifest
+│   ├── sw.js
+│   └── image assets
+│
+├── Backend — Render
+│   └── server.js
+│       ├── AI provider endpoints
+│       ├── Firebase Admin integration
+│       ├── Google OAuth routes
+│       ├── Google Workspace routes
+│       └── MCP integration routes
+│
+├── Firebase
+│   ├── Authentication
+│   └── Cloud Firestore
+│
+└── External Services
+    ├── Groq
+    ├── OpenRouter
+    ├── Google Gemini
+    ├── Google Workspace APIs
+    └── External MCP Servers
+
+Live Deployment
+
+<div align="center"><a href="https://aojashvishah.github.io/zynora-ai/"><img src="https://img.shields.io/badge/LAUNCH%20ZYNORA%20AI-00C9D8?style=for-the-badge&logo=googlechrome&logoColor=101322" alt="Launch ZYNORA AI"></a>
+
+<a href="https://zynora-ai-eios.onrender.com"><img src="https://img.shields.io/badge/OPEN%20BACKEND-7C3AED?style=for-the-badge&logo=render&logoColor=white" alt="Open Backend"></a>
+
+<a href="https://github.com/aojashvishah/zynora-ai"><img src="https://img.shields.io/badge/VIEW%20SOURCE-24292F?style=for-the-badge&logo=github&logoColor=white" alt="View Source"></a>
+
+</div>Component| Deployment
+Frontend| GitHub Pages
+Backend| Render Web Service
+Authentication| Firebase Authentication
+Chat Storage| Cloud Firestore
+
+Frontend URL: https://aojashvishah.github.io/zynora-ai/
+
+Backend URL: https://zynora-ai-eios.onrender.com
+
+Local Development
+
+Requirements
+
+- Node.js 20 or newer
+- npm
+- Git
+- Firebase project
+- AI provider credentials
+
+1. Clone Repository
+
+git clone https://github.com/aojashvishah/zynora-ai.git
+cd zynora-ai
+
+2. Configure Environment
+
+Copy ".env.example" to ".env".
+
+cp .env.example .env
+
+Add your required server-side credentials.
+
+3. Install Dependencies
+
+npm install
+
+4. Start Backend
+
+npm start
+
+5. Run Frontend
+
+Serve the static frontend through a local development server.
+
+Update "API_BASE" in "app.js" to point to your local backend.
+
+Use HTTPS where required by browser features such as camera access, microphone access, and service workers.
+
+Deployment
+
+Backend — Render
+
+1. Create a Web Service connected to "aojashvishah/zynora-ai".
+2. Root directory: repository root.
+3. Build command: "npm install".
+4. Start command: "npm start".
+5. Add environment variables from ".env.example".
+6. Deploy the backend.
+7. Check deployment logs and service health.
+
+<a href="https://render.com/"><img src="https://img.shields.io/badge/RENDER%20DASHBOARD-512BD4?style=for-the-badge&logo=render&logoColor=white" alt="Render Dashboard"></a>
+
+Frontend — GitHub Pages
+
+1. Push project files to the "main" branch.
+2. Open repository Settings → Pages.
+3. Select deployment from "main" branch.
+4. Select "/ (root)".
+5. Save configuration.
+6. Verify the published website.
+7. Configure Firebase authorized domains and Google OAuth origins.
+
+<a href="https://pages.github.com/"><img src="https://img.shields.io/badge/GITHUB%20PAGES%20GUIDE-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Pages Guide"></a>
+
+Firebase Configuration
+
+ZYNORA AI uses an independent Firebase project named "zynora-ai".
+
+1. Create or select the Firebase project.
+2. Enable Email/Password authentication.
+3. Enable Google authentication.
+4. Add the GitHub Pages hostname to Authorized Domains.
+5. Create or enable Cloud Firestore.
+6. Review and deploy "firestore.rules".
+7. Configure Firebase web app settings in "app.js".
+8. Configure Firebase Admin credentials in Render.
+
+Important: Firebase web configuration is not a replacement for Firestore security rules.
+
+Never expose the service-account private key in frontend code or Git commits.
+
+<a href="https://console.firebase.google.com/"><img src="https://img.shields.io/badge/FIREBASE%20CONSOLE-FFCA28?style=for-the-badge&logo=firebase&logoColor=111111" alt="Firebase Console"></a>
+
+Google Workspace OAuth Setup
+
+Create a Google Cloud project and configure an OAuth consent screen and a Web Application OAuth client.
+
+OAuth Callback URI
+
+https://zynora-ai-eios.onrender.com/api/google/oauth/callback
+
+Required Environment Variables
+
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_OAUTH_STATE_SECRET=
+GOOGLE_TOKEN_ENCRYPTION_KEY=
+
+Configuration requirements:
+
+- Use the exact callback URI.
+- Add the frontend origin where required.
+- Use a strong OAuth state secret of at least 32 characters.
+- Use a 32-byte token encryption key encoded as 64 hexadecimal characters.
+- Enable required Google APIs.
+- Request only necessary OAuth scopes.
+- Keep the consent screen in testing until publishing requirements are completed.
+
+<a href="https://console.cloud.google.com/"><img src="https://img.shields.io/badge/GOOGLE%20CLOUD%20CONSOLE-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white" alt="Google Cloud Console"></a>
+
+AI Provider Configuration
+
+Create provider credentials and configure them in the backend environment.
+
+GROQ_API_KEY=
+OPENROUTER_API_KEY=
+GEMINI_API_KEY=
+
+All private provider keys must remain server-side.
+
+Never place private credentials inside "app.js" or public frontend files.
+
+<div align="center"><a href="https://console.groq.com/"><img src="https://img.shields.io/badge/GROQ%20CONSOLE-F55036?style=for-the-badge" alt="Groq Console"></a>
+
+<a href="https://openrouter.ai/"><img src="https://img.shields.io/badge/OPENROUTER-6366F1?style=for-the-badge" alt="OpenRouter"></a>
+
+<a href="https://aistudio.google.com/"><img src="https://img.shields.io/badge/GEMINI%20AI%20STUDIO-4285F4?style=for-the-badge" alt="Gemini AI Studio"></a>
+
+</div>Environment Variables
+
+The following variables are referenced in the project configuration. Check ".env.example" and the backend implementation for the exact requirements.
+
+Variable| Purpose
+"GROQ_API_KEY"| Groq provider access
+"OPENROUTER_API_KEY"| OpenRouter provider access
+"GEMINI_API_KEY"| Gemini provider access
+"FIREBASE_SERVICE_ACCOUNT_JSON"| Firebase Admin service account
+"GOOGLE_CLIENT_ID"| Google OAuth client ID
+"GOOGLE_CLIENT_SECRET"| Google OAuth client secret
+"GOOGLE_OAUTH_STATE_SECRET"| OAuth state protection
+"GOOGLE_TOKEN_ENCRYPTION_KEY"| Google token encryption
+
+Never publish actual secret values.
+
+Security
+
+Security is an essential part of a connected AI workspace.
+
+- Keep API keys and OAuth secrets in backend environment variables.
+- Never commit ".env" or service-account JSON files.
+- Restrict Firestore access to authenticated users' own data.
+- Validate authentication and authorization on protected backend routes.
+- Protect OAuth state and securely handle stored tokens.
+- Keep Google Workspace scopes limited to intended read-only operations.
+- Review MCP server identity, requested tools, and permissions.
+- Avoid exposing sensitive data in logs and error responses.
+- Rotate credentials immediately if they are accidentally exposed.
+
+Repository Structure
+
+zynora-ai/
+│
+├── index.html
+├── app.js
+├── style.css
+├── server.js
+├── package.json
+├── firestore.rules
+├── manifest.webmanifest
+├── sw.js
+├── .env.example
+├── public/
+│   └── index.html
+└── image assets/
+
+The actual repository may contain additional assets or folders.
+
+Troubleshooting
+
+Issue| Things to Check
+Frontend cannot reach backend| API_BASE, Render status, CORS
+AI provider request fails| API key, model ID, provider availability
+Firebase sign-in fails| Providers, authorized domains, Firebase config
+Chat history does not load| Firestore rules and authentication
+Google Workspace unavailable| OAuth callback, scopes, API enablement
+Voice features do not work| Browser support and microphone permission
+PWA does not install| Manifest, icons, service worker, HTTPS
+
+Project Credits
+
+<div align="center">ZYNORA AI
+
+Designed as a personal multi-model AI workspace.
+
+Developer: SuMo 💗🧿
+
+</div>Disclaimer
+
+ZYNORA AI is an independent project. Third-party services, APIs, model availability, authentication requirements, usage limits, and pricing are controlled by their respective providers.
+
+Feature availability depends on correct configuration, deployment, permissions, and provider support.
+
+---
+
+<div align="center"><img src="1797769308410.png" alt="ZYNORA AI Logo" width="110">Intelligence. Connectivity. Productivity.
+
+<a href="https://aojashvishah.github.io/zynora-ai/"><img src="https://img.shields.io/badge/EXPERIENCE%20ZYNORA%20AI-00D9E8?style=for-the-badge&logo=googlechrome&logoColor=101322" alt="Experience ZYNORA AI"></a>
+
+<a href="https://github.com/aojashvishah/zynora-ai"><img src="https://img.shields.io/badge/EXPLORE%20THE%20REPOSITORY-20232A?style=for-the-badge&logo=github&logoColor=white" alt="Explore Repository"></a>
+
+Built for a more connected AI experience.
+
+</div>
