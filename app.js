@@ -49,7 +49,7 @@ function safeFormat(value) { let s=escapeHtml(value); s=s.replace(/```([\s\S]*?)
 function makeId() { return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`; }
 function setAuthMode(mode) { authMode=mode; const signup=mode==="signup"; $("authTitle").textContent=signup?"Create your account":"Welcome back"; $("authSubtitle").textContent=signup?"Create your private ZYNORA AI workspace.":"Sign in to continue to your AI workspace."; $("nameLabel").hidden=!signup; $("displayName").hidden=!signup; $("displayName").required=signup; $("password").autocomplete=signup?"new-password":"current-password"; $("authSubmit").textContent=signup?"Create account":"Sign in"; $("forgotPassword").hidden=signup; $("switchText").textContent=signup?"Already have an account?":"New to ZYNORA AI?"; $("switchAuth").textContent=signup?"Sign in":"Create account"; setAuthMessage(""); }
 $("switchAuth").addEventListener("click",()=>setAuthMode(authMode==="signin"?"signup":"signin"));
-$("authForm").addEventListener("submit",async e=>{e.preventDefault(); const email=$("email").value.trim(), password=$("password").value; const btn=$("authSubmit"); btn.disabled=true; setAuthMessage("Please wait…",false); try { if(authMode==="signup"){const name=$("displayName").value.trim(); if(!name) throw Error("Enter your name."); const cred=await createUserWithEmailAndPassword(auth,email,password); await updateProfile(cred.user,{displayName:name}); } else { await signInWithEmailAndPassword(auth,email,password); } } catch(err){setAuthMessage(authError(err));} finally {btn.disabled=false;} });
+$("authForm").addEventListener("submit",async e=>{e.preventDefault(); const email=$("email").value.trim(), password=$("password").value; const btn=$("authSubmit"); btn.disabled=true; setAuthMessage("Please wait…",false); try { if(authMode==="signup"){const name=$("displayName").value.trim(); if(!name) throw Error("Enter your name."); const cred=await createUserWithEmailAndPassword(auth,email,password); await updateProfile(cred.user,{displayName:name}); showProfile(auth.currentUser||cred.user); } else { await signInWithEmailAndPassword(auth,email,password); } } catch(err){setAuthMessage(authError(err));} finally {btn.disabled=false;} });
 $("googleSignIn").addEventListener("click",async()=>{try{setAuthMessage("Opening Google sign-in…",false);await signInWithPopup(auth,googleProvider);}catch(err){setAuthMessage(authError(err));}});
 $("forgotPassword").addEventListener("click",async()=>{const email=$("email").value.trim();if(!email){setAuthMessage("Enter your email address first.");return;}try{await sendPasswordResetEmail(auth,email);setAuthMessage("Password reset email sent. Check your inbox.",false);}catch(err){setAuthMessage(authError(err));}});
 $("signOut").addEventListener("click",async()=>{if(confirm("Sign out of ZYNORA AI?")) { stopListening(false); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); await signOut(auth); }});
@@ -200,13 +200,62 @@ $("voiceLanguage").addEventListener("change", () => {
   $("voiceStatus").textContent = "Voice language: " + $("voiceLanguage").selectedOptions[0].textContent;
 });
 
-onAuthStateChanged(auth,async user=>{currentUser=user||null; if(!user){disableWakeWord();stopListening(false);if("speechSynthesis" in window)window.speechSynthesis.cancel();$("allowWorkspaceForReply").checked=false;$("authScreen").hidden=false;$("appScreen").hidden=true;$("composerWrap").hidden=true;messages=[];currentChatId=null;return;} $("authScreen").hidden=true;$("appScreen").hidden=false;$("composerWrap").hidden=false;showProfile(user);setPage("chat");await loadHistory();newChat();await checkBackend();await loadModels();await loadGoogleWorkspaceStatus();
-    await loadMcpServers();await refreshWorkspaceTools();handleWorkspaceRedirect();});
+onAuthStateChanged(auth, async user => {
+  currentUser = user || null;
+  if (!user) {
+    disableWakeWord(); stopListening(false);
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    $("allowWorkspaceForReply").checked = false;
+    $("authScreen").hidden = false; $("appScreen").hidden = true; $("composerWrap").hidden = true;
+    messages = []; currentChatId = null; return;
+  }
+  // Render the workspace immediately; network-bound setup must not hold up the chat UI.
+  $("authScreen").hidden = true; $("appScreen").hidden = false; $("composerWrap").hidden = false;
+  showProfile(user); setPage("chat"); newChat();
+  const startupTasks = [
+    loadModels(), checkBackend(), loadHistory(), loadGoogleWorkspaceStatus(),
+    loadMcpServers()
+  ];
+  handleWorkspaceRedirect();
+  const results = await Promise.allSettled(startupTasks);
+  results.forEach((result, index) => {
+    if (result.status === "rejected") console.warn("ZYNORA startup task failed:", index, result.reason);
+  });
+});
 function showProfile(user){const name=user.displayName||user.email?.split("@")[0]||"ZYNORA User";$("welcomeName").textContent=name.split(/\s+/)[0];$("profileName").textContent=name;$("profileEmail").textContent=user.email||"";$("profileFallback").textContent=(name.trim()[0]||"N").toUpperCase();if(user.photoURL){$("profilePhoto").src=user.photoURL;$("profilePhoto").hidden=false;$("profileFallback").hidden=true;$("profilePhoto").onerror=()=>{$("profilePhoto").hidden=true;$("profileFallback").hidden=false;};}else{$("profilePhoto").hidden=true;$("profileFallback").hidden=false;}}
 async function authHeaders(){if(!currentUser)throw Error("Please sign in again.");return {"Content-Type":"application/json","Authorization":"Bearer "+await currentUser.getIdToken()};}
 async function api(path,options={}){const headers={...(options.headers||{}),...(await authHeaders())};const response=await fetch(API_BASE+path,{...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||`Backend request failed (${response.status})`);return data;}
 async function checkBackend(){try{const h=await api("/api/health",{headers:{}});$("status").textContent=h.status==="ok"?"● Backend online · Cloud account connected":"● Backend unavailable";}catch(e){$("status").textContent="● Backend connection issue";toast(e.message);}}
-async function loadModels(){const select=$("model"),provider=$("provider").value,previous=getPrefs().models?.[provider]||"";select.innerHTML="<option value=''>Loading models…</option>";try{const d=await api("/api/models/"+provider);allModels=(d.models||[]).filter(x=>x.id);if(!allModels.length)throw Error("Provider returned no available models.");renderModelOptions(previous);$("status").textContent=`● Connected · ${allModels.length} models`;}catch(e){select.innerHTML="<option value=''>Models unavailable</option>";$("status").textContent="● Model service unavailable";toast(e.message);}}
+let modelLoadSequence = 0;
+async function loadModels(){
+  const select=$("model"), provider=$("provider").value, previous=getPrefs().models?.[provider]||"";
+  const requestId = ++modelLoadSequence;
+  allModels = [];
+  // Show the last known model list immediately while the provider wakes up / refreshes.
+  try {
+    const cached = JSON.parse(localStorage.getItem("zynora.models."+provider)||"[]");
+    if (Array.isArray(cached) && cached.some(item=>item?.id)) {
+      allModels = cached.filter(item=>item?.id);
+      renderModelOptions(previous);
+      $("status").textContent = `● ${allModels.length} cached models · refreshing`;
+    } else select.innerHTML="<option value=''>Loading models…</option>";
+  } catch { select.innerHTML="<option value=''>Loading models…</option>"; }
+  try {
+    const d=await api("/api/models/"+provider);
+    if (requestId !== modelLoadSequence || provider !== $("provider").value) return;
+    const fresh=(d.models||[]).filter(x=>x.id);
+    if(!fresh.length) throw Error("Provider returned no available models.");
+    allModels=fresh;
+    try { localStorage.setItem("zynora.models."+provider, JSON.stringify(fresh)); } catch {}
+    renderModelOptions(previous);
+    $("status").textContent=`● Connected · ${allModels.length} models`;
+  } catch(e) {
+    if (requestId !== modelLoadSequence || provider !== $("provider").value) return;
+    if (!allModels.length) select.innerHTML="<option value=''>Models unavailable · Retry provider</option>";
+    $("status").textContent=allModels.length?`● Using ${allModels.length} cached models`:"● Model service unavailable";
+    if (!allModels.length) toast(e.message);
+  }
+}
 function renderModelOptions(preferred=""){const select=$("model"),group=$("modelGroup")?.value||"all";let list=allModels.slice();if(group==="featured")list=list.filter(x=>featuredModel(x.id));if(group==="vision")list=list.filter(x=>modelIsVision(x.id));if(group==="free")list=list.filter(x=>/(:free|free)/i.test(x.id));if(!list.length)list=allModels.slice();select.replaceChildren();list.sort((a,b)=>a.id.localeCompare(b.id)).forEach(item=>{const o=document.createElement("option");o.value=item.id;o.textContent=(featuredModel(item.id)?"★ ":"")+(modelIsVision(item.id)?"◉ Vision · ":"")+(item.name||item.id);select.append(o);});const chosen=list.some(x=>x.id===preferred)?preferred:(list.some(x=>x.id===select.value)?select.value:list[0]?.id);if(chosen)select.value=chosen;savePrefs({models:{...(getPrefs().models||{}),[$("provider").value]:select.value}});}
 $("provider").addEventListener("change",async()=>{savePrefs({provider:$("provider").value});await loadModels();});
 $("model").addEventListener("change",()=>savePrefs({models:{...(getPrefs().models||{}),[$("provider").value]:$("model").value}}));
@@ -393,7 +442,7 @@ async function extractPdfText(file){const lib=await import("https://cdnjs.cloudf
 function renderAttachments(){const host=$("attachmentPreview");host.replaceChildren();pendingFiles.forEach((item,index)=>{const chip=document.createElement("span");chip.className="attachment-chip";chip.textContent=item.file.name;const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.setAttribute("aria-label","Remove "+item.file.name);remove.addEventListener("click",()=>{pendingFiles.splice(index,1);renderAttachments();});chip.append(remove);host.append(chip);});}
 async function addFiles(fileList){for(const file of Array.from(fileList||[])){if(pendingFiles.length>=5){toast("Attach up to five files per message.");break;}if(file.size>3*1024*1024){toast(file.name+" is over the 3 MB per-file limit.");continue;}if(pendingFiles.reduce((n,x)=>n+x.file.size,0)+file.size>6*1024*1024){toast("Keep total attachments under 6 MB per message.");break;}try{if(file.type.startsWith("image/")){const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});pendingFiles.push({file,type:"image",data});}else if(file.type==="application/pdf"||/\.(txt|md|csv)$/i.test(file.name)){const content=file.type==="application/pdf"?await extractPdfText(file):await file.text();pendingFiles.push({file,type:"text",content:content.slice(0,24000)});}else toast("Unsupported file: "+file.name);}catch(e){toast("Could not read "+file.name+": "+e.message);}}renderAttachments();}
 $("attachFile").addEventListener("click",()=>$("fileInput").click());$("cameraButton").addEventListener("click",()=>$("cameraInput").click());$("fileInput").addEventListener("change",e=>{addFiles(e.target.files);e.target.value="";});$("cameraInput").addEventListener("change",e=>{addFiles(e.target.files);e.target.value="";});
-function notifyTaskComplete(){if(!$("notifyDone")?.checked||!document.hidden||!("Notification" in window)||Notification.permission!=="granted")return;const title="ZYNORA AI · Task complete",options={body:"Your response is ready. Return to ZYNORA AI to view it.",icon:"./1797474570099.png",tag:"zynora-task-complete"};if(navigator.serviceWorker?.controller)navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,options)).catch(()=>new Notification(title,options));else new Notification(title,options);}
+function notifyTaskComplete(){if(!$("notifyDone")?.checked||!document.hidden||!("Notification" in window)||Notification.permission!=="granted")return;const title="ZYNORA AI · Task complete",options={body:"Your response is ready. Return to ZYNORA AI to view it.",tag:"zynora-task-complete"};if(navigator.serviceWorker?.controller)navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,options)).catch(()=>new Notification(title,options));else new Notification(title,options);}
 function enableWakeWord(){if(wakeRecognition)return;const C=speechRecognitionConstructor();if(!C){toast("Wake-word detection is unavailable in this browser.");$("wakeWord").checked=false;return;}if(!window.isSecureContext){toast("Wake-word mode requires HTTPS.");$("wakeWord").checked=false;return;}const r=new C();wakeRecognition=r;r.lang="en-IN";r.continuous=true;r.interimResults=true;r.onresult=e=>{let heard="";for(let i=e.resultIndex;i<e.results.length;i++)heard+=e.results[i][0]?.transcript||"";if(/\bhey\s+zynora\b/i.test(heard)){$("wakeWord").checked=false;disableWakeWord();setPage("chat");startListening();}};r.onerror=()=>{wakeRecognition=null;if($("wakeWord").checked)setTimeout(enableWakeWord,1800);};r.onend=()=>{wakeRecognition=null;if($("wakeWord").checked&&!document.hidden)setTimeout(enableWakeWord,800);};try{r.start();}catch{wakeRecognition=null;toast("Could not start wake-word listening.");}}
 function disableWakeWord(){if(wakeRecognition){const r=wakeRecognition;wakeRecognition=null;try{r.stop();}catch{}}}
 $("wakeWord").addEventListener("change",()=>{wakeEnabled=$("wakeWord").checked;if(wakeEnabled){if(document.hidden){$("wakeWord").checked=false;toast("Keep ZYNORA open and visible for wake-word listening.");return;}enableWakeWord();toast("Hey Zynora listening while this page stays open.");}else disableWakeWord();});document.addEventListener("visibilitychange",()=>{if(document.hidden){disableWakeWord();}else if($("wakeWord")?.checked)enableWakeWord();});
@@ -402,15 +451,71 @@ $("newChat").addEventListener("click",newChat);
 $("clear").addEventListener("click",()=>{if(busy)return;newChat();});
 function addMessage(role,text,meta="",attachments=[]){ $("welcome").hidden=true;const row=document.createElement("div");row.className="message "+role;const av=document.createElement("div");av.className="avatar";av.textContent=role==="user"?(currentUser?.displayName?.[0]||"Y").toUpperCase():"✦";const bubble=document.createElement("div");bubble.className="bubble";bubble.innerHTML=safeFormat(text);for(const attachment of attachments){if(attachment.type==="image"&&attachment.data){const image=document.createElement("img");image.className="message-attachment";image.src=attachment.data;image.alt=attachment.file.name||"Attached image";bubble.append(image);}else if(attachment.type==="text"){const label=document.createElement("div");label.className="meta";label.textContent="Attached: "+(attachment.file?.name||"document");bubble.append(label);}}if(meta){const m=document.createElement("div");m.className="meta";m.textContent=meta;bubble.append(m);}row.append(av,bubble);$("chat").append(row);window.scrollTo({top:document.body.scrollHeight,behavior:"smooth"});return row;}
 function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveCurrentChat().catch(e=>toast("Cloud save failed: "+e.message)),700);}
-async function saveCurrentChat(){if(!currentUser||!currentChatId||!messages.length)return;const first=messages.find(m=>m.role==="user")?.content||"New conversation";const title=first.replace(/\s+/g," ").slice(0,58)||"New conversation";const ref=doc(db,"users",currentUser.uid,"chats",currentChatId);await setDoc(ref,{title,messages:messages.slice(-80),provider:$("provider").value,model:$("model").value,updatedAt:serverTimestamp(),createdAt:serverTimestamp()},{merge:true});await loadHistory(currentChatId);}
+let chatSaveQueue = Promise.resolve();
+function saveCurrentChat(){
+  if(!currentUser||!currentChatId||!messages.length) return Promise.resolve();
+  const user=currentUser, chatId=currentChatId, snapshot=messages.slice(-80).map(item=>({...item}));
+  const first=snapshot.find(m=>m.role==="user")?.content||"New conversation";
+  const title=first.replace(/\s+/g," ").slice(0,58)||"New conversation";
+  const provider=$("provider").value, model=$("model").value;
+  chatSaveQueue=chatSaveQueue.catch(()=>{}).then(async()=>{
+    await setDoc(doc(db,"users",user.uid,"chats",chatId),{
+      title,messages:snapshot,provider,model,updatedAt:serverTimestamp(),createdAt:serverTimestamp()
+    },{merge:true});
+    loadHistory(chatId).catch(error=>console.warn("Chat history refresh failed:",error));
+  });
+  return chatSaveQueue;
+}
 async function loadHistory(activeId=null){if(!currentUser)return;const list=$("historyList");list.innerHTML="<p class='empty-history'>Loading your chats…</p>";try{const q=query(collection(db,"users",currentUser.uid,"chats"),orderBy("updatedAt","desc"),limit(50));const snap=await getDocs(q);list.replaceChildren();if(snap.empty){list.innerHTML="<p class='empty-history'>Your conversations will appear here.</p>";return;}snap.forEach(item=>{const data=item.data();const wrap=document.createElement("div");wrap.className="history-row";const open=document.createElement("button");open.className="history-item"+(item.id===activeId?" active":"");open.textContent=data.title||"New conversation";open.title=data.title||"New conversation";open.addEventListener("click",()=>openChat(item.id));const del=document.createElement("button");del.className="delete-chat";del.type="button";del.textContent="×";del.title="Delete conversation";del.addEventListener("click",async()=>{if(!confirm("Delete this cloud conversation?"))return;try{await deleteDoc(doc(db,"users",currentUser.uid,"chats",item.id));if(currentChatId===item.id)newChat();await loadHistory(currentChatId);}catch(e){toast(e.message);}});wrap.append(open,del);list.append(wrap);});}catch(e){list.innerHTML="<p class='empty-history'>Could not load chat history. Check Firestore rules.</p>";toast(e.message);}}
 async function openChat(id){if(busy)return;try{const snap=await getDoc(doc(db,"users",currentUser.uid,"chats",id));if(!snap.exists())throw Error("Conversation not found.");const data=snap.data();currentChatId=id;messages=Array.isArray(data.messages)?data.messages:[];$("provider").value=data.provider||"groq";await loadModels();if(data.model&&[...$("model").options].some(o=>o.value===data.model))$("model").value=data.model;$("chat").replaceChildren();$("welcome").hidden=messages.length>0;messages.forEach(m=>addMessage(m.role,m.content,m.role==="assistant"?`${data.provider||"AI"} · ${data.model||""}`:""));await loadHistory(id);}catch(e){toast(e.message);}}
-async function sendMessage(e){e.preventDefault();let text=$("prompt").value.trim();if(!text&&pendingFiles.length)text="Please analyse the attached file(s).";if(!text||busy)return;if(!$("model").value){toast("Select an available model first.");return;}
-const attachments=pendingFiles.slice();const provider=$("provider").value;let model=$("model").value;
-if($("modelMode").value==="auto"){const suggested=chooseTaskModel(text,attachments.some(x=>x.type==="image"));if(suggested){model=suggested;$("model").value=model;savePrefs({models:{...(getPrefs().models||{}),[provider]:model}});}else if(attachments.some(x=>x.type==="image")&&!modelIsVision(model)){toast("No likely vision model was found for this provider. Choose a vision model manually or switch provider.");return;}}
-const languageRule=detectReplyLanguage(text);if(languageRule)text=(text?text+"\n\n":"")+"[Response language preference: "+languageRule+"]";
-busy=true;$("send").disabled=true;$("prompt").value="";pendingFiles=[];renderAttachments();messages.push({role:"user",content:text});addMessage("user",text,"",attachments);const pending=addMessage("assistant","Thinking…");try{const requestMessages=messages.slice(-40).map(m=>({...m}));const last=requestMessages[requestMessages.length-1];if(attachments.length){last.attachments=attachments.map(x=>x.type==="image"?{type:"image_url",image_url:{url:x.data}}:{type:"text",text:"\n\n[Extracted file: "+x.file.name+"]\n"+x.content});}
-const data=await api("/api/chat",{method:"POST",body:JSON.stringify({provider,model,messages:requestMessages,workspaceToolsEnabled:$("allowWorkspaceForReply").checked})});pending.remove();messages.push({role:"assistant",content:data.reply});const toolMeta=(data.toolsUsed||[]).length?" · Workspace: "+[...new Set(data.toolsUsed)].join(", "):"";addMessage("assistant",data.reply,provider+" · "+model+toolMeta);speakReply(data.reply);await saveCurrentChat();notifyTaskComplete();}catch(err){pending.remove();messages.pop();addMessage("assistant","Request failed: "+err.message);toast(err.message);}finally{busy=false;$("send").disabled=false;$("allowWorkspaceForReply").checked=false;$("prompt").focus();}}
+async function sendMessage(e){
+  e.preventDefault();
+  let text=$("prompt").value.trim();
+  if(!text&&pendingFiles.length) text="Please analyse the attached file(s).";
+  if(!text||busy) return;
+  if(!$("model").value){toast("Models are still loading. Please wait a moment or retry the provider.");return;}
+  const attachments=pendingFiles.slice(), provider=$("provider").value;
+  let model=$("model").value;
+  if($("modelMode").value==="auto"){
+    const suggested=chooseTaskModel(text,attachments.some(x=>x.type==="image"));
+    if(suggested){model=suggested;$("model").value=model;savePrefs({models:{...(getPrefs().models||{}),[provider]:model}});}
+    else if(attachments.some(x=>x.type==="image")&&!modelIsVision(model)){
+      toast("No likely vision model was found for this provider. Choose a vision model manually or switch provider.");return;
+    }
+  }
+  const originalText=text;
+  const languageRule=detectReplyLanguage(text);
+  if(languageRule) text += "\n\n[Response language preference: "+languageRule+"]";
+  busy=true; $("send").disabled=true; $("prompt").value=""; pendingFiles=[]; renderAttachments();
+  messages.push({role:"user",content:text});
+  addMessage("user",originalText,"",attachments);
+  const pending=addMessage("assistant","Thinking…");
+  try {
+    const requestMessages=messages.slice(-40).map(m=>({...m}));
+    const last=requestMessages[requestMessages.length-1];
+    if(attachments.length){
+      last.attachments=attachments.map(x=>x.type==="image"
+        ? {type:"image_url",image_url:{url:x.data}}
+        : {type:"text",text:"\n\n[Extracted file: "+x.file.name+"]\n"+x.content});
+    }
+    const data=await api("/api/chat",{method:"POST",body:JSON.stringify({provider,model,messages:requestMessages,workspaceToolsEnabled:$("allowWorkspaceForReply").checked})});
+    pending.remove();
+    messages.push({role:"assistant",content:data.reply});
+    const toolMeta=(data.toolsUsed||[]).length?" · Workspace: "+[...new Set(data.toolsUsed)].join(", "):"";
+    addMessage("assistant",data.reply,provider+" · "+model+toolMeta);
+    speakReply(data.reply); notifyTaskComplete();
+    // Cloud history is best-effort and must never block the next prompt or invalidate a good answer.
+    saveCurrentChat().catch(error=>toast("Reply sent, but cloud history could not be saved: "+error.message));
+  } catch(err) {
+    pending.remove();
+    // Keep the user's question in the transcript so retrying/follow-up remains coherent.
+    addMessage("assistant","Request failed: "+err.message);
+    toast(err.message);
+  } finally {
+    busy=false; $("send").disabled=false; $("allowWorkspaceForReply").checked=false;
+    $("prompt").focus();
+  }
+}
 $("composer").addEventListener("submit",sendMessage);
 $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("composer").requestSubmit();}});
 document.querySelectorAll("[data-prompt]").forEach(button=>button.addEventListener("click",()=>{$("prompt").value=button.dataset.prompt;$("prompt").focus();}));
@@ -429,7 +534,10 @@ function hideInstallButton(){
 function refreshInstallButton(){
   if(!installButton) return;
   if(isZynoraInstalled()){ hideInstallButton(); return; }
-  installButton.hidden = !zynoraInstallPrompt;
+  // Keep a discoverable manual-install path on Safari and other browsers without this event.
+  installButton.hidden = false;
+  const hint = installButton.querySelector(".install-app-copy small");
+  if(hint) hint.textContent = zynoraInstallPrompt ? "Add ZYNORA to your home screen" : "Install or add to your home screen";
 }
 window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault();
@@ -445,7 +553,10 @@ if(installButton){
   installButton.addEventListener("click", async () => {
     if(isZynoraInstalled()){ hideInstallButton(); return; }
     if(!zynoraInstallPrompt){
-      toast("Install option is not available in this browser yet. Open ZYNORA AI in Chrome and use the browser menu → Install app.");
+      const ua=navigator.userAgent||"";
+      if(/iPhone|iPad|iPod/i.test(ua)) toast("To install: open this page in Safari, tap Share, then choose Add to Home Screen.",7000);
+      else if(/Android/i.test(ua)) toast("To install: open the browser menu (⋮) and choose Install app or Add to Home screen.",7000);
+      else toast("To install: use your browser menu and choose Install app or Create shortcut.",7000);
       return;
     }
     const promptEvent = zynoraInstallPrompt;
