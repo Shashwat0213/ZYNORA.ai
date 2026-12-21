@@ -5,7 +5,7 @@ const SHELL = [
   "./style.css?v=9",
   "./app.js?v=9",
   "./manifest.webmanifest",
-  "./1797769194939.png"
+  "./1797825447369.png"
 ];
 
 self.addEventListener("install", event => {
