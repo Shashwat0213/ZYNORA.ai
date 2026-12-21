@@ -1,16 +1,21 @@
-const CACHE = "zynora-shell-v1";
+const CACHE = "zynora-shell-v2";
 const SHELL = [
   "./",
   "./index.html",
-  "./style.css?v=8",
-  "./app.js?v=8",
+  "./style.css?v=9",
+  "./app.js?v=9",
   "./manifest.webmanifest",
-  "./1797769194939.png",
-  "./og-image-v2.png"
+  "./1797769194939.png"
 ];
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.all(SHELL.map(async url => {
+      try { await cache.add(url); }
+      catch (error) { console.warn("ZYNORA shell cache skipped:", url, error); }
+    }));
+  })());
   self.skipWaiting();
 });
 
@@ -28,7 +33,7 @@ self.addEventListener("fetch", event => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || url.pathname.includes("/api/")) return;
 
-  const networkFirst = req.mode === "navigate" || /\\.(html|js|css)$/.test(url.pathname);
+  const networkFirst = req.mode === "navigate" || /\.(html|js|css)$/.test(url.pathname);
   if (networkFirst) {
     event.respondWith(
       fetch(req).then(response => {
